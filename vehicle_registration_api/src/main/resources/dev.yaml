@@ -1,0 +1,13 @@
+db:
+  host: "localhost"
+  port: "3306"
+  users: "root"
+  password: "![S2JgeauxJ6M=]"
+  database: "vehicle_db"
+  
+http:
+   path: "/api"
+   port: "8081"
+   
+resp:
+   message: "Hello from property file -Dev ENV" 

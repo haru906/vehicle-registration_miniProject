@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd  http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+    <http:listener-config name="vehicle-registration-api-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="${http.port}" />
+    </http:listener-config>
+    <apikit:config name="vehicle-registration-api-config" api="resource::7f981634-29c4-4943-a2fc-164e39704d06:vehicle-registration-api:1.0.1:raml:zip:vehicle-registration-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <db:config name="Database_Config" doc:name="Database Config" doc:id="7f951d03-a1d9-45fb-b2c4-c5f66b0bc642">
+        <db:my-sql-connection host="${db.host}" port="${db.port}" user="${db.users}" password="${secure::db.password}" database="${db.database}" />
+    </db:config>
+    <configuration-properties doc:name="Configuration properties" doc:id="7043b6f2-aa6c-4da2-8cb4-3c0b5393880e" file="${env}.yaml" />
+	<global-property doc:name="Global Property" doc:id="57a24cba-f663-46c9-807e-023fc41f9f09" name="env" value="dev" />
+	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="ff40eee3-aef4-4b44-95b8-e19ba7e05444" file="${env}.yaml" key="HelloMule" >
+		<secure-properties:encrypt algorithm="Blowfish" />
+	</secure-properties:config>
+	<flow name="vehicle-registration-api-main">
+        <http:listener config-ref="vehicle-registration-api-httpListenerConfig" path="${http.path}/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[payload]]]></http:body>
+                <http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="vehicle-registration-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Bad request"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Method not allowed"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not acceptable"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Unsupported media type"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not Implemented"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="vehicle-registration-api-console">
+        <http:listener config-ref="vehicle-registration-api-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:console config-ref="vehicle-registration-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+	<flow name="delete:\vehicles\(VehicleID):vehicle-registration-api-config">
+        <set-variable value="#[attributes.uriParams.VehicleID as Number]" doc:name="VehicleID" doc:id="2032d49b-f9f5-4bc2-8cdf-7e3439183648" variableName="VehicleID" />
+        <logger level="INFO" doc:name="Logger" doc:id="a3d56fc8-81f5-47c2-a4ff-0f795be03709" message="#[vars.VehicleID]"/>
+		<db:delete doc:name="Delete_Vehicles byID" doc:id="97b2f124-2d02-4741-8911-7ce9e7132a2d" config-ref="Database_Config">
+            <db:sql><![CDATA[DELETE FROM vehicle_tb WHERE VehicleID = :ID;]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+  ID: vars.VehicleID
+}]]]></db:input-parameters>
+        </db:delete>
+        <logger level="INFO" doc:name="Logger" doc:id="363bf3e1-f69e-4668-99aa-b1e120fe7398" message="#[payload]"/>
+		<choice doc:name="Choice" doc:id="380af91b-f5eb-4751-8f5d-2360892038b0" >
+			<when expression="#[payload &gt; 0]">
+				<ee:transform doc:name="Deleted">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  message: "Vehicle deleted successfully"
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+			</when>
+			<otherwise >
+				<ee:transform doc:name="Not Found" doc:id="514094f6-8311-42f4-9ae9-d9b21f9e4973" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+  message: "Vehicle not found"
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</otherwise>
+		</choice>
+		<logger level="INFO" doc:name="End" doc:id="9aa01e52-9724-49ff-950d-dda873f59ad8" message="#[p('resp.message')]"/>
+    </flow>
+    <flow name="get:\vehicles:vehicle-registration-api-config">
+        <db:select doc:name="Retrive_Vehicle_Data" doc:id="cde95bac-fdee-48b1-a784-6506cf5ac01b" config-ref="Database_Config">
+            <db:sql><![CDATA[SELECT * FROM vehicle_tb;
+]]></db:sql>
+        </db:select>
+		<logger level="INFO" doc:name="Logger" doc:id="311d0513-1107-4e4e-b2f9-df3a5c576ed7" message='#["DB Query Result: " ++ write(payload, "application/json")]'/>
+		<ee:transform doc:name="Transform Message" doc:id="e3e06ebe-2323-4d66-9a86-c2cf31163008" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+        <logger level="INFO" doc:name="End" doc:id="709a4470-5a8b-47ee-80be-97e0289b561f" message="#[p('resp.message')]" />
+    </flow>
+    <flow name="vehicle-registration-apiFlow" doc:id="32d4969a-0b48-4206-b2a7-c590e89d1353" >
+		<logger level="INFO" doc:name="Logger" doc:id="b991664f-dade-4259-80cb-37be8568762a" />
+	</flow>
+	<flow name="get:\vehicles\(VehicleID):vehicle-registration-api-config">
+        <ee:transform doc:name="VehicleID">
+            <ee:variables>
+                <ee:set-variable variableName="VehicleID">attributes.uriParams.'VehicleID'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <db:select doc:name="Retrive_Vehicle_byID" doc:id="9b1f7237-4d0c-4a4d-88d8-38de41347beb" config-ref="Database_Config">
+            <db:sql><![CDATA[SELECT * FROM vehicle_tb WHERE VehicleID = :ID]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+	
+	ID: vars.VehicleID
+}]]]></db:input-parameters>
+        </db:select>
+        <ee:transform doc:name="Transform vehicle by ID">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+		<logger level="INFO" doc:name="End." doc:id="5bb0cb82-57d3-4d3e-a226-ea854588445c" message="#[p('resp.message')]"/>
+    </flow>
+    <flow name="post:\vehicles:application\json:vehicle-registration-api-config">
+        <db:insert doc:name="Insert_Vehicle_Data" doc:id="0153c433-87f5-49d2-9629-2eba02d2bdcb" config-ref="Database_Config">
+            <db:sql><![CDATA[INSERT INTO vehicle_tb (OwnerName, VehicleNumber, VehicleType, Status)
+VALUES (:OwnerName, :VehicleNumber, :VehicleType, :Status);]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+	"OwnerName":payload.OwnerName,
+    "VehicleNumber":payload.VehicleNumber,
+    "VehicleType":payload.VehicleType,
+     "Status":payload.Status
+	
+}]]]></db:input-parameters>
+        </db:insert>
+        <ee:transform doc:name="Vehicle_Registered">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  message: "Vehicle registered successfully"
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <logger level="INFO" doc:name="End" doc:id="b62926f5-13bf-4a5f-8058-66c1603113a8" message="#[p('resp.message')]" />
+    </flow>
+</mule>
